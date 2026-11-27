@@ -31,6 +31,16 @@ button{cursor:pointer;background:var(--acc);color:#fff;border-color:var(--acc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;scroll-margin-top:var(--top,160px);display:flex;flex-direction:column}
 .card[hidden]{display:none}
+.card.map{grid-column:1/-1}
+.mapw{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.mapw svg{width:min(100%,320px);height:auto;flex:none;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.mside{flex:1;min-width:220px}
+.leg{height:10px;border-radius:5px;background:linear-gradient(90deg,hsl(200,70%,55%),hsl(30,70%,40%));margin:12px 0 4px}
+.leg+div{display:flex;justify-content:space-between}
+
+.sec{grid-column:1/-1;border-radius:8px;font-weight:600}
+.sec1{background:var(--acc);color:#fff;padding:14px 18px;font-size:18px;margin-top:14px}
+.sec2{background:var(--acc2);color:var(--acc);border-left:5px solid var(--acc);padding:10px 16px;font-size:15px}
 .card h3{font-size:14px;margin:0 0 12px;overflow-wrap:anywhere}
 .card.flash{animation:fl 1.8s ease}
 @keyframes fl{0%,60%{box-shadow:0 0 0 3px var(--acc);background:var(--acc2)}100%{box-shadow:none}}
@@ -114,9 +124,15 @@ function refreshOptions(){
 }
 
 // --- cartes + menu
+const MI={lat:H.indexOf('Latitude'),lon:H.indexOf('Longitude'),alt:H.indexOf('Altitude')};
+const MAPON=MI.lat>=0&&MI.lon>=0&&MI.alt>=0;
+const inMap=i=>MAPON&&(i===MI.lat||i===MI.lon||i===MI.alt);
+const tgt=i=>inMap(i)?MI.lat:i;
+const SEC=[["GOUV_S0_01", 1, "Section 0 – Identification du répondant"], ["GOUV_S01_0101", 1, "I. Améliorer la gestion et la fonctionnalité du système de données"], ["GOUV_S01_0101", 2, "Gestion et utilisation de données : Solutions prioritaires"], ["GOUV_S02_0101", 1, "II. Améliorer la gestion rationnelle et efficace des ressources"], ["GOUV_S02_0101", 2, "Gestion des ressources humaines : principales mesures"], ["GOUV_S02_0201", 2, "Gestion des ressources financières: mesures prioritaires"], ["GOUV_S02_0301", 2, "Gestion des ressources matérielles: mécanismes prioritaires"], ["GOUV_S03_01_1", 1, "III. Lutter contre la corruption et le détournement de deniers publics"], ["GOUV_S03_01_1", 2, "3.1. Lutte contre la corruption : dispositif plus efficace"], ["GOUV_S03_02_1", 2, "3.2. Contrôles et audits du système : acteurs impliqués"], ["GOUV_S03_03_1", 2, "Amélioration de la transparence : solutions prioritaires"], ["GOUV_S04_01_1", 1, "V. Redynamiser la gouvernance locale du système éducatif et la RSE"], ["GOUV_S04_01_1", 2, "4.1. Mécanismes renforçant la participation de la communauté éducative"], ["GOUV_S04_02", 2, "4.2 Collectivités territoriales : rôles dans l’éducation ?"], ["GOUV_S04_03_1", 2, "4.3. Responsabilités sociétale des entreprises (RSE) : rôles dans l'éducation"], ["GOUV_S04_0401", 2, "Redynamisation de la gouvernance locale (niveau établissement) : solutions prioritaires"], ["GOUV_S05_01_1", 1, "V. Améliorer la planification, la coordination et le pilotage"], ["GOUV_S05_01_1", 2, "5.1. Amélioration du dispositif de suivi-évaluation et de reporting : éléments"], ["GOUV_S05_0201", 2, "5.2. Amélioration de la gestion des urgences dans le secteur éducatif : mesures prioritaires"], ["GOUV_S05_0301", 2, "5.3. Amélioration la planification et la carte scolaire, solutions prioritaires"], ["GOUV_SFIN_0101", 1, "V. Section finale — Priorisation générale et recommandations"]];
+const secOf=h=>SEC.filter(([c])=>h.startsWith(c)&&/^[ .]/.test(h.slice(c.length))).map(([,l,t])=>`<div class="sec sec${l}">${esc(t)}</div>`).join('');
 function build(){
-  $('grid').innerHTML=H.map((h,i)=>`<section class="card" id="c${i}" data-i="${i}"><h3>${esc(h)}</h3><div class="body"></div><div class="n"></div></section>`).join('');
-  $('nav').innerHTML=H.map((h,i)=>`<a href="#c${i}" data-i="${i}" class="${T[i]==='text'?'t':''}">${esc(h)}</a>`).join('');
+  $('grid').innerHTML=H.map((h,i)=>inMap(i)&&i!==MI.lat?'':`${secOf(h)}<section class="card${i===MI.lat?' map':''}" id="c${i}" data-i="${i}"><h3>${esc(i===MI.lat?[MI.lat,MI.lon,MI.alt].map(k=>H[k]).join(' / '):h)}</h3><div class="body"></div><div class="n"></div></section>`).join('');
+  $('nav').innerHTML=H.map((h,i)=>`<a href="#c${tgt(i)}" data-i="${tgt(i)}" class="${T[i]==='text'?'t':''}">${esc(h)}</a>`).join('');
 }
 const showText=()=>document.querySelector('input[name=txt]:checked').value==='1';
 
@@ -139,11 +155,30 @@ function render(i,rows){
     }else body.innerHTML='<div class="bars">'+e.map(([k,cnt])=>`<div class="bar"><div class="bl"><span>${esc(k)}</span><b>${pc(cnt)} (${cnt})</b></div><div class="tr"><i style="width:${cnt*100/n}%"></i></div></div>`).join('')+'</div>';
   }else body.innerHTML='<ul class="l">'+v.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>';
 }
+// --- carte (Latitude / Longitude / Altitude) : SVG autonome, fond schématique de Madagascar
+const OUT=[[49.25,-12.1],[49.55,-12.5],[49.95,-13.1],[50.1,-13.9],[50.2,-14.6],[50.45,-15.1],[49.95,-15.5],[49.75,-16.2],[49.8,-16.9],[49.55,-17.6],[49.4,-18.15],[49.1,-19],[48.85,-19.8],[48.55,-20.6],[48.35,-21.3],[48,-22.15],[47.8,-22.9],[47.55,-23.7],[47.2,-24.6],[46.95,-25.05],[46.2,-25.2],[45.5,-25.55],[45.1,-25.6],[44.5,-25.3],[43.95,-24.7],[43.65,-23.9],[43.65,-23.3],[43.4,-22.5],[43.25,-21.8],[43.6,-21],[44.2,-20.3],[44.4,-19.5],[44.2,-18.8],[44,-18.1],[44.35,-17.4],[44.5,-16.7],[45.4,-16],[46.3,-15.7],[46.9,-15.2],[47.7,-14.7],[47.9,-14.1],[48.3,-13.6],[48.9,-13.1],[48.85,-12.5]];
+const MX=lo=>(lo-43)*37.8,MY=la=>(-11.5-la)*40;
+function renderMap(rows){
+  const card=$('c'+MI.lat),body=card.querySelector('.body'),nEl=card.querySelector('.n');
+  const num=s=>{const x=s===null?NaN:parseFloat(s.replace(',','.'));return isNaN(x)?null:x};
+  const pts=[],alts=[];
+  rows.forEach(r=>{const la=num(r[MI.lat]),lo=num(r[MI.lon]),al=num(r[MI.alt]);if(al!==null)alts.push(al);if(la!==null&&lo!==null)pts.push([la,lo,al])});
+  if(!pts.length&&!alts.length){body.innerHTML='<div class="none">Aucune réponse</div>';nEl.textContent='';return}
+  const mx=Math.max(1,...alts),col=a=>{if(a===null)return'#8a949e';const t=Math.max(0,a)/mx;return`hsl(${200-170*t},70%,${55-15*t}%)`};
+  let g='';
+  for(let lo=44;lo<=50;lo+=2)g+=`<line x1="${MX(lo)}" y1="0" x2="${MX(lo)}" y2="600" stroke="var(--line)"/><text x="${MX(lo)+2}" y="596" font-size="9" fill="var(--mut)">${lo}°E</text>`;
+  for(let la=-12;la>=-24;la-=2)g+=`<line x1="0" y1="${MY(la)}" x2="310" y2="${MY(la)}" stroke="var(--line)"/><text x="2" y="${MY(la)-2}" font-size="9" fill="var(--mut)">${-la}°S</text>`;
+  const poly=`<polygon points="${OUT.map(([lo,la])=>MX(lo).toFixed(1)+','+MY(la).toFixed(1)).join(' ')}" fill="var(--acc2)" stroke="var(--mut)" stroke-width="1"/>`;
+  const dots=pts.map(([la,lo,al])=>`<circle cx="${MX(lo).toFixed(1)}" cy="${MY(la).toFixed(1)}" r="4.5" fill="${col(al)}" stroke="#fff" stroke-width="1"><title>${esc(H[MI.lat])} : ${la.toFixed(5)} · ${esc(H[MI.lon])} : ${lo.toFixed(5)} · ${esc(H[MI.alt])} : ${al===null?'non renseignée':FN.format(al)+' m'}</title></circle>`).join('');
+  const mean=alts.length?alts.reduce((a,b)=>a+b,0)/alts.length:null;
+  body.innerHTML=`<div class="mapw"><svg viewBox="0 0 310 600" role="img" aria-label="Carte des points de collecte">${g}${poly}${dots}</svg><div class="mside"><div class="rg">Altitude moyenne</div><div class="big">${mean===null?'—':FN.format(mean)+' m'}</div><div class="rg">${alts.length?`n = ${alts.length} altitude${alts.length>1?'s':''} renseignée${alts.length>1?'s':''} · min ${FN.format(Math.min(...alts))} m – max ${FN.format(Math.max(...alts))} m`:'Altitude : aucune réponse'}</div><div class="leg"></div><div class="rg"><span>0 m</span><span>${FN.format(mx)} m</span></div><p class="rg">Couleur du point = altitude (gris : non renseignée). Survolez un point pour lire ses coordonnées. Fond de carte schématique.</p></div></div>`;
+  nEl.textContent=`n = ${pts.length} point${pts.length>1?'s':''} localisé${pts.length>1?'s':''} (latitude et longitude renseignées)`;
+}
 function update(){
   refreshOptions();
   const rows=R.filter(r=>pass(r));
   $('count').textContent=`${rows.length} répondant${rows.length>1?'s':''} sur ${R.length}`;
-  H.forEach((_,i)=>render(i,rows));
+  H.forEach((_,i)=>{if(inMap(i)){if(i===MI.lat)renderMap(rows);return}render(i,rows)});
 }
 
 // --- navigation
